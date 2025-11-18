@@ -6,11 +6,19 @@ import (
 	"sync"
 )
 
-var (
-	ErrPoolClosed = errors.New("workerpool: pool is closed")
-	ErrNilTask    = errors.New("workerpool: task is nil")
-)
+// ErrPoolClosed возвращается, если попытаться отправить задачу
+// после остановки пула.
+var ErrPoolClosed = errors.New("workerpool: pool is closed")
 
+// ErrNilTask возвращается, если в Submit передана nil-функция.
+var ErrNilTask = errors.New("workerpool: task is nil")
+
+// Pool — простой пул воркеров с очередью задач.
+// Пул:
+//   - ограничивает количество параллельно выполняемых задач;
+//   - принимает задачи через Submit;
+//   - поддерживает контекст отмены при ожидании места в очереди;
+//   - завершает воркеров через Stop/StopAndWait.
 type Pool struct {
 	tasks chan func()
 
@@ -20,6 +28,8 @@ type Pool struct {
 	closed bool
 }
 
+// New создаёт новый пул с заданным количеством воркеров и размером очереди.
+// workers > 0, queue >= 0.
 func New(workers, queue int) (*Pool, error) {
 	if workers <= 0 {
 		return nil, errors.New("workerpool: number of workers must be >= 0")
@@ -59,6 +69,12 @@ func (p *Pool) worker() {
 	}
 }
 
+// Submit ставит задачу в очередь на выполнение.
+//   - Если контекст отменяется до постановки задачи — возвращается ctx.Err().
+//   - Если пул уже остановлен — возвращается ErrPoolClosed.
+//   - Если task == nil — возвращается ErrNilTask.
+//
+// Гарантия: Submit никогда не пишет в закрытый канал и не паникует.
 func (p *Pool) Submit(ctx context.Context, task func()) error {
 	if task == nil {
 		return ErrNilTask
@@ -82,6 +98,9 @@ func (p *Pool) Submit(ctx context.Context, task func()) error {
 	}
 }
 
+// Stop запрещает приём новых задач и закрывает очередь.
+// Все уже поставленные задачи будут выполнены.
+// Повторные вызовы безопасны.
 func (p *Pool) Stop() {
 	p.mu.Lock()
 	if p.closed {
@@ -93,10 +112,13 @@ func (p *Pool) Stop() {
 	p.mu.Unlock()
 }
 
+// Wait ожидает завершения всех воркеров.
+// Предполагается вызывать после Stop.
 func (p *Pool) Wait() {
 	p.wg.Wait()
 }
 
+// StopAndWait — шорткат, эквивалентен p.Stop(); p.Wait().
 func (p *Pool) StopAndWait() {
 	p.Stop()
 	p.Wait()

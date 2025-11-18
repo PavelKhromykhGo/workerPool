@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// Базовый кейс: все задачи выполняются ровно один раз.
 func TestPool_BasicExecution(t *testing.T) {
 	p, err := New(4, 16)
 	require.NoError(t, err)
@@ -29,6 +30,7 @@ func TestPool_BasicExecution(t *testing.T) {
 	require.Equal(t, int64(tasks), counter)
 }
 
+// Nil-task должен возвращать ErrNilTask и не падать.
 func TestPool_NilTask(t *testing.T) {
 	p, err := New(1, 1)
 	require.NoError(t, err)
@@ -38,6 +40,7 @@ func TestPool_NilTask(t *testing.T) {
 	require.ErrorIs(t, err, ErrNilTask)
 }
 
+// Submit после Stop должен возвращать ErrPoolClosed.
 func TestPool_SubmitAfterStop(t *testing.T) {
 	p, err := New(2, 4)
 	require.NoError(t, err)
@@ -51,6 +54,8 @@ func TestPool_SubmitAfterStop(t *testing.T) {
 	p.Wait()
 }
 
+// Submit учитывает context и может отмениться,
+// если очередь/воркеры заблокированы.
 func TestPool_SubmitContextCancel(t *testing.T) {
 	p, err := New(1, 0)
 	require.NoError(t, err)
@@ -77,6 +82,7 @@ func TestPool_SubmitContextCancel(t *testing.T) {
 	close(blocked)
 }
 
+// StopAndWait дожидается выполнения уже принятых задач.
 func TestPool_StopWaitDrainsQueue(t *testing.T) {
 	p, err := New(2, 10)
 	require.NoError(t, err)
@@ -97,6 +103,7 @@ func TestPool_StopWaitDrainsQueue(t *testing.T) {
 	require.Equal(t, int64(tasks), counter)
 }
 
+// Много горутин одновременно вызывают Submit.
 func TestPool_ConcurrentSubmit(t *testing.T) {
 	p, err := New(4, 32)
 	require.NoError(t, err)
