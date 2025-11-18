@@ -1,3 +1,3 @@
-module workerPool
+module workerpool
 
 go 1.24
